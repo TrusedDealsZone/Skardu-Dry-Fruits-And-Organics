@@ -1,10 +1,17 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+
 dotenv.config();
+dotenv.config({ path: new URL('../../.env', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1') });
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/skardu_dryfruits';
 
 export const connectDB = async () => {
+  if (!MONGO_URI || MONGO_URI.includes('<username>') || MONGO_URI.includes('<password>') || /<[^>]+>/.test(MONGO_URI)) {
+    console.error('❌ MongoDB URI is placeholder, please set real URI');
+    return null;
+  }
+
   try {
     const conn = await mongoose.connect(MONGO_URI, {
       serverSelectionTimeoutMS: 5000,
@@ -12,9 +19,10 @@ export const connectDB = async () => {
     });
 
     console.log(`✅ MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
+    return conn;
   } catch (error) {
     console.error(`❌ MongoDB connection error: ${error.message}`);
-    // Don't crash immediately on Render free tier or temporary network blips; allow retry
+    return null;
   }
 };
 

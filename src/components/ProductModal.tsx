@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Star, Heart, ShoppingBag, Truck, ShieldCheck, Check, MessageCircle, MessageSquare, Send } from 'lucide-react';
 import { Product, Review } from '../types';
 import { useStore } from '../context/StoreContext';
+import { getApiUrl } from '../utils/api';
 
 interface ProductModalProps {
   product: Product;
@@ -31,7 +32,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product }) => {
 
   const fetchReviews = async () => {
     try {
-      const res = await fetch(`/api/products/${product.id}/reviews`);
+      const res = await fetch(getApiUrl(`/api/products/${product.id}/reviews`));
       if (res.ok) {
         const data = await res.json();
         setReviews(data.reviews || []);
@@ -56,7 +57,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({ product }) => {
     setSubmittingReview(true);
     setReviewMsg(null);
     try {
-      const res = await fetch(`/api/products/${product.id}/reviews`, {
+      const res = await fetch(getApiUrl(`/api/products/${product.id}/reviews`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

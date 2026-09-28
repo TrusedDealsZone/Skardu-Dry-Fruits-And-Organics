@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product, CartItem, StoreSettings, Category } from '../types';
+import { getApiUrl } from '../utils/api';
 
 interface StoreContextType {
   products: Product[];
@@ -119,7 +120,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshProducts = async () => {
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch(getApiUrl('/api/products'));
       if (res.ok) {
         const data = await res.json();
         setProducts(data);
@@ -131,7 +132,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshSettings = async () => {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch(getApiUrl('/api/settings'));
       if (res.ok) {
         const data = await res.json();
         setSettings(data);
@@ -143,7 +144,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshCategories = async () => {
     try {
-      const res = await fetch('/api/categories');
+      const res = await fetch(getApiUrl('/api/categories'));
       if (res.ok) {
         const data = await res.json();
         setCategoriesList(data);
@@ -177,12 +178,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Categories list derived: Always includes 'All' + database categories
   const categories = ['All', ...(categoriesList.length > 0 ? categoriesList.map(c => c.name) : ['Dry Fruits', 'Organic Products'])];
 
-  // Check URL for secret admin route: /admin or /#admin or /secret-admin
+  // Check URL for secret admin route: /admin or /admin/login or /#admin or /secret-admin
   useEffect(() => {
     const checkAdminRoute = () => {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
-      if (path === '/admin' || path === '/secret-admin' || hash === '#admin' || hash === '#secret-admin') {
+      if (
+        path === '/admin' ||
+        path === '/admin/login' ||
+        path.startsWith('/admin') ||
+        path === '/secret-admin' ||
+        hash === '#admin' ||
+        hash === '#admin/login' ||
+        hash === '#secret-admin'
+      ) {
         setActiveModal({ type: 'admin' });
       }
     };

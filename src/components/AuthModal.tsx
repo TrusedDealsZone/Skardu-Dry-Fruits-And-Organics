@@ -176,6 +176,7 @@ export const AuthModal: React.FC = () => {
               <input
                 type="password"
                 required
+                autoComplete={tab === 'signin' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••"

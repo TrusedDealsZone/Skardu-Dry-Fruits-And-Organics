@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   X, ShieldCheck, Package, ShoppingBag, Settings, LogOut,
   Plus, Edit2, Trash2, Upload, Check, AlertCircle, Phone, MapPin, RefreshCw,
-  Tag, Image as ImageIcon
+  Tag, Image as ImageIcon, Loader2
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { Product, Order, StoreSettings, Category } from '../../types';
+import { getApiUrl } from '../../utils/api';
 
 export const AdminPanel: React.FC = () => {
   const {
@@ -20,6 +21,7 @@ export const AdminPanel: React.FC = () => {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
   // Active Admin Tab
@@ -82,7 +84,7 @@ export const AdminPanel: React.FC = () => {
     if (!token) return;
     setLoadingOrders(true);
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(getApiUrl('/api/orders'), {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -110,14 +112,22 @@ export const AdminPanel: React.FC = () => {
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    setToastMessage(null);
     setLoggingIn(true);
+
     try {
-      const res = await login(adminEmail, adminPassword);
+      const res = await login(adminEmail.trim(), adminPassword);
       if (!res.success) {
-        setLoginError(res.message || 'Invalid credentials');
+        const errorMsg = res.message || 'Invalid credentials';
+        setLoginError(errorMsg);
+        setToastMessage({ text: errorMsg, type: 'error' });
+      } else {
+        setToastMessage({ text: 'Admin authenticated successfully! Unlocking dashboard...', type: 'success' });
       }
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed');
+      const errorMsg = err.message || 'Server error. Please verify backend is running on port 5000.';
+      setLoginError(errorMsg);
+      setToastMessage({ text: errorMsg, type: 'error' });
     } finally {
       setLoggingIn(false);
     }
@@ -205,7 +215,7 @@ export const AdminPanel: React.FC = () => {
     formData.append('image', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await fetch(getApiUrl('/api/upload'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -230,7 +240,7 @@ export const AdminPanel: React.FC = () => {
     try {
       const formData = new FormData();
       formData.append('image', file);
-      const res = await fetch('/api/upload', {
+      const res = await fetch(getApiUrl('/api/upload'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData
@@ -288,7 +298,7 @@ export const AdminPanel: React.FC = () => {
       const url = isAddMode ? '/api/products' : `/api/products/${editingProduct?.id}`;
       const method = isAddMode ? 'POST' : 'PUT';
 
-      const res = await fetch(url, {
+      const res = await fetch(getApiUrl(url), {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -318,7 +328,7 @@ export const AdminPanel: React.FC = () => {
     if (!token) return;
 
     try {
-      const res = await fetch(`/api/products/${id}`, {
+      const res = await fetch(getApiUrl(`/api/products/${id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -333,7 +343,7 @@ export const AdminPanel: React.FC = () => {
   const handleUpdateOrderStatus = async (orderId: string, newStatus: string) => {
     if (!token) return;
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
+      const res = await fetch(getApiUrl(`/api/orders/${orderId}/status`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -359,7 +369,7 @@ export const AdminPanel: React.FC = () => {
     setSaveSuccess(null);
 
     try {
-      const res = await fetch('/api/settings', {
+      const res = await fetch(getApiUrl('/api/settings'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -404,7 +414,7 @@ export const AdminPanel: React.FC = () => {
     try {
       const url = editingCategory ? `/api/categories/${editingCategory.id}` : '/api/categories';
       const method = editingCategory ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await fetch(getApiUrl(url), {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -428,7 +438,7 @@ export const AdminPanel: React.FC = () => {
     if (!window.confirm(`Delete category "${cat.name}"? Products in this category must be reassigned first.`)) return;
     if (!token) return;
     try {
-      const res = await fetch(`/api/categories/${cat.id}`, {
+      const res = await fetch(getApiUrl(`/api/categories/${cat.id}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -508,14 +518,25 @@ export const AdminPanel: React.FC = () => {
               </div>
               <h3 className="font-serif text-2xl font-bold text-stone-900">Admin Authentication</h3>
               <p className="text-xs text-stone-500 mt-1">
-                Only authenticated administrators can modify products, prices, images, and orders.
+                Only authenticated administrators can modify products, prices, images, categories, and orders.
               </p>
             </div>
 
-            {loginError && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2 mb-4">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{loginError}</span>
+            {/* TOAST / ERROR NOTIFICATION */}
+            {toastMessage && (
+              <div
+                className={`p-3.5 rounded-xl text-xs flex items-center gap-2.5 mb-4 animate-in fade-in slide-in-from-top-2 duration-200 border ${
+                  toastMessage.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {toastMessage.type === 'success' ? (
+                  <Check className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+                )}
+                <span className="font-medium">{toastMessage.text}</span>
               </div>
             )}
 
@@ -527,10 +548,16 @@ export const AdminPanel: React.FC = () => {
                 <input
                   type="text"
                   required
+                  autoComplete="username"
+                  disabled={loggingIn}
                   value={adminEmail}
-                  onChange={e => setAdminEmail(e.target.value)}
-                  placeholder="admin"
-                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none"
+                  onChange={e => {
+                    setAdminEmail(e.target.value);
+                    setLoginError(null);
+                    setToastMessage(null);
+                  }}
+                  placeholder="admin@skardu.com"
+                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:bg-white outline-none disabled:opacity-60"
                 />
               </div>
 
@@ -541,20 +568,39 @@ export const AdminPanel: React.FC = () => {
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
+                  disabled={loggingIn}
                   value={adminPassword}
-                  onChange={e => setAdminPassword(e.target.value)}
-                  placeholder="password"
-                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:bg-white outline-none"
+                  onChange={e => {
+                    setAdminPassword(e.target.value);
+                    setLoginError(null);
+                    setToastMessage(null);
+                  }}
+                  placeholder="Admin@Skardu2026!"
+                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:bg-white outline-none disabled:opacity-60"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loggingIn}
-                className="w-full py-3 bg-stone-900 hover:bg-brand-600 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                className="w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
               >
-                {loggingIn ? 'Authenticating...' : 'Unlock Admin Dashboard'}
+                {loggingIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                    <span>Authenticating Admin...</span>
+                  </>
+                ) : (
+                  <span>Unlock Admin Dashboard</span>
+                )}
               </button>
+
+              <div className="pt-2 text-center">
+                <p className="text-[11px] text-stone-400">
+                  Default credentials: <span className="font-mono text-stone-600 font-medium">admin@skardu.com</span> / <span className="font-mono text-stone-600 font-medium">Admin@Skardu2026!</span>
+                </p>
+              </div>
             </form>
           </div>
         ) : (

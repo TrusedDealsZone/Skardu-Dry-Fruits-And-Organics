@@ -1,5 +1,6 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 import { JWT_SECRET, authenticateToken } from '../middleware/auth.js';
 
@@ -8,6 +9,10 @@ const router = express.Router();
 // CUSTOMER SIGNUP
 router.post('/signup', async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ error: 'Database unavailable. Please try again later.' });
+    }
+
     const { name, email, phone, password } = req.body;
 
     if (!name || !email || !password) {
@@ -55,6 +60,10 @@ router.post('/signup', async (req, res) => {
 // LOGIN (Works for both Customer and Admin)
 router.post('/login', async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ error: 'Database unavailable. Please check MongoDB connection.' });
+    }
+
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -75,7 +84,7 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const isMatch = user.matchPassword(password);
+    const isMatch = await user.matchPassword(password);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
@@ -108,6 +117,10 @@ router.post('/login', async (req, res) => {
 // GET CURRENT USER PROFILE
 router.get('/me', authenticateToken, async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ error: 'Database unavailable' });
+    }
+
     const user = await User.findOne({
       $or: [{ id: req.user.id }, { _id: req.user.id }]
     });
@@ -124,7 +137,7 @@ router.get('/me', authenticateToken, async (req, res) => {
       role: user.role
     });
   } catch (err) {
-    console.error('Profile fetch error:', err);
+    console.error('Profile fetch error:', err.message);
     res.status(500).json({ error: 'Failed to fetch user profile' });
   }
 });
